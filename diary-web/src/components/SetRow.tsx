@@ -1,10 +1,12 @@
-import type { CreateSetBody, ExerciseKind } from '../types';
+import type { CreateSetBody, ExerciseKind, SetSide } from '../types';
+import { setSideLabel } from '../utils/workoutStats';
 
 interface SetRowProps {
   setNumber: number;
   value: CreateSetBody;
   kind: ExerciseKind;
   supportsAssist: boolean;
+  showSide?: boolean;
   targetReps?: number;
   targetHoldSec?: number;
   targetAssistKg?: number;
@@ -16,6 +18,7 @@ export function SetRow({
   value,
   kind,
   supportsAssist,
+  showSide,
   targetReps,
   targetHoldSec,
   targetAssistKg,
@@ -33,21 +36,49 @@ export function SetRow({
     onChange(next);
   };
 
+  const setSide = (side: SetSide) => {
+    onChange({ ...value, side });
+  };
+
   const repsMet = !isHold && targetReps != null && value.reps >= targetReps;
   const holdMet = isHold && targetHoldSec != null && value.durationSec >= targetHoldSec;
   const goalMet = isHold ? holdMet : repsMet;
   const planLabel = isHold ? targetHoldSec : targetReps;
+  const sideText = setSideLabel(value.side);
 
   return (
     <div class={`set-row${goalMet ? ' set-row--done' : ''}`}>
       <div class="set-row__head">
-        <span class="set-row__label">Подход {setNumber}</span>
+        <span class="set-row__label">
+          Подход {setNumber}
+          {sideText ? ` · ${sideText}` : ''}
+        </span>
         {planLabel != null && (
           <span class={`set-row__plan${goalMet ? ' set-row__plan--done' : ''}`}>
             план {isHold ? `${planLabel}с` : planLabel}
           </span>
         )}
       </div>
+      {showSide && (
+        <div class="side-picker" role="group" aria-label="Сторона">
+          <button
+            type="button"
+            class={`side-picker__btn${value.side === 'left' ? ' side-picker__btn--active' : ''}`}
+            aria-pressed={value.side === 'left'}
+            onClick={() => setSide('left')}
+          >
+            Л
+          </button>
+          <button
+            type="button"
+            class={`side-picker__btn${value.side === 'right' ? ' side-picker__btn--active' : ''}`}
+            aria-pressed={value.side === 'right'}
+            onClick={() => setSide('right')}
+          >
+            П
+          </button>
+        </div>
+      )}
       {isHold ? (
         <>
           <label class="field field--inline">

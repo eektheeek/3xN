@@ -25,6 +25,12 @@ func (r *Repository) GetExerciseStats(userID, exerciseID, period string) (models
 		       COUNT(s.id) AS sets_count,
 		       COALESCE(SUM(s.reps), 0) AS total_reps,
 		       COALESCE(SUM(s.duration_sec), 0) AS total_hold,
+		       COALESCE(SUM(CASE WHEN s.side = 'left' THEN s.reps ELSE 0 END), 0) AS left_reps,
+		       COALESCE(SUM(CASE WHEN s.side = 'right' THEN s.reps ELSE 0 END), 0) AS right_reps,
+		       COALESCE(SUM(CASE WHEN s.side IS NULL OR s.side = '' THEN s.reps ELSE 0 END), 0) AS undivided_reps,
+		       COALESCE(SUM(CASE WHEN s.side = 'left' THEN s.duration_sec ELSE 0 END), 0) AS left_hold,
+		       COALESCE(SUM(CASE WHEN s.side = 'right' THEN s.duration_sec ELSE 0 END), 0) AS right_hold,
+		       COALESCE(SUM(CASE WHEN s.side IS NULL OR s.side = '' THEN s.duration_sec ELSE 0 END), 0) AS undivided_hold,
 		       wse.target_sets, wse.target_reps, wse.target_hold_sec
 		FROM workout_session_exercises wse
 		INNER JOIN workout_sessions ws ON ws.id = wse.workout_session_id
@@ -54,31 +60,40 @@ func (r *Repository) GetExerciseStats(userID, exerciseID, period string) (models
 
 	for rows.Next() {
 		var (
-			sessionID                                      string
-			performedAt                                    string
-			deload                                         int
-			setsCount, totalReps, totalHold                int
-			targetSets, targetReps, targetHold             sql.NullInt64
+			sessionID                          string
+			performedAt                        string
+			deload                             int
+			setsCount, totalReps, totalHold    int
+			leftReps, rightReps, undividedReps int
+			leftHold, rightHold, undividedHold int
+			targetSets, targetReps, targetHold sql.NullInt64
 		)
 		if err := rows.Scan(
 			&sessionID, &performedAt, &deload,
 			&setsCount, &totalReps, &totalHold,
+			&leftReps, &rightReps, &undividedReps,
+			&leftHold, &rightHold, &undividedHold,
 			&targetSets, &targetReps, &targetHold,
 		); err != nil {
 			return models.ExerciseStats{}, fmt.Errorf("scan exercise stats: %w", err)
 		}
 
 		volume := totalReps
+		volumeLeft, volumeRight, volumeUndivided := leftReps, rightReps, undividedReps
 		if ex.Kind == models.ExerciseKindHold {
 			volume = totalHold
+			volumeLeft, volumeRight, volumeUndivided = leftHold, rightHold, undividedHold
 		}
 
 		point := models.ExerciseStatsPoint{
-			SessionID:   sessionID,
-			PerformedAt: performedAt,
-			IsDeload:    deload == 1,
-			SetsCount:   setsCount,
-			Volume:      volume,
+			SessionID:       sessionID,
+			PerformedAt:     performedAt,
+			IsDeload:        deload == 1,
+			SetsCount:       setsCount,
+			Volume:          volume,
+			VolumeLeft:      volumeLeft,
+			VolumeRight:     volumeRight,
+			VolumeUndivided: volumeUndivided,
 		}
 		if targetSets.Valid {
 			tv := int(targetSets.Int64)

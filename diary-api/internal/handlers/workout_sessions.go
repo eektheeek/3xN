@@ -25,6 +25,7 @@ type createSetRequest struct {
 	DurationSec int     `json:"durationSec"`
 	WeightKg    float64 `json:"weightKg"`
 	AssistKg    float64 `json:"assistKg"`
+	Side        string  `json:"side"`
 }
 
 // CreateWorkoutSession handles POST /v1/workout-sessions.
@@ -65,6 +66,7 @@ func (a *API) CreateWorkoutSession(w http.ResponseWriter, r *http.Request) {
 				DurationSec: s.DurationSec,
 				WeightKg:    s.WeightKg,
 				AssistKg:    s.AssistKg,
+				Side:        s.Side,
 			})
 		}
 		in.Exercises = append(in.Exercises, repository.CreateWorkoutSessionExerciseInput{
@@ -76,6 +78,10 @@ func (a *API) CreateWorkoutSession(w http.ResponseWriter, r *http.Request) {
 	session, err := a.repo.CreateWorkoutSession(userIDFromRequest(r), in)
 	if errors.Is(err, repository.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "exercise not found")
+		return
+	}
+	if errors.Is(err, repository.ErrInvalidSet) {
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	if err != nil {
@@ -231,12 +237,17 @@ func (a *API) SaveSessionExercise(w http.ResponseWriter, r *http.Request) {
 			DurationSec: s.DurationSec,
 			WeightKg:    s.WeightKg,
 			AssistKg:    s.AssistKg,
+			Side:        s.Side,
 		})
 	}
 
 	block, err := a.repo.SaveSessionExercise(userIDFromRequest(r), sessionID, req.Position, exerciseID, sets)
 	if errors.Is(err, repository.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "workout session or exercise not found")
+		return
+	}
+	if errors.Is(err, repository.ErrInvalidSet) {
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	if err != nil {

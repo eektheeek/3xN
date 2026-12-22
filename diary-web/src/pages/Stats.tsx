@@ -120,7 +120,7 @@ export function Stats(_props: RoutableProps) {
                   <span class="stats-card__value">
                     {formatVolumeLabel(stats.summary.totalVolume, kind)}
                   </span>
-                  <span class="stats-card__label">сумма ({volumeUnit})</span>
+                  <span class="stats-card__label">общий объём ({volumeUnit})</span>
                 </div>
               </div>
 

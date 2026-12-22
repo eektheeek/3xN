@@ -4,7 +4,7 @@ import { api } from '../api/client';
 import type { WorkoutSession } from '../types';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { formatSessionDateTime, formatDurationLabel } from '../utils/dates';
-import { formatExerciseStats, formatTargetLabel } from '../utils/workoutStats';
+import { formatExerciseStats, formatTargetLabel, setSideLabel } from '../utils/workoutStats';
 
 interface DiarySessionDetailProps extends RoutableProps {
   id?: string;
@@ -86,7 +86,7 @@ export function DiarySessionDetail({ id }: DiarySessionDetailProps) {
                 </div>
                 {target && (
                   <p class="muted exercise-block__goal">
-                    Цель: {formatTargetLabel(target, { kind, supportsAssist })}
+                    Цель: {formatTargetLabel(target, { kind, supportsAssist, unilateral: block.unilateral })}
                   </p>
                 )}
                 <p class="exercise-block__stats">
@@ -99,13 +99,17 @@ export function DiarySessionDetail({ id }: DiarySessionDetailProps) {
                   const goalMet = isHold
                     ? target != null && set.durationSec >= target.holdSec
                     : target != null && set.reps >= target.reps;
+                  const side = setSideLabel(set.side);
                   return (
                     <div
                       key={set.id}
                       class={`set-row set-row--readonly${goalMet ? ' set-row--done' : ''}`}
                     >
                       <div class="set-row__head">
-                        <span class="set-row__label">Подход {set.setNumber}</span>
+                        <span class="set-row__label">
+                          Подход {set.setNumber}
+                          {side ? ` · ${side}` : ''}
+                        </span>
                         {target && (
                           <span class={`set-row__plan${goalMet ? ' set-row__plan--done' : ''}`}>
                             план {isHold ? `${target.holdSec}с` : target.reps}

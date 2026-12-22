@@ -249,6 +249,7 @@ export function WorkoutPlanStart({ id }: WorkoutPlanStartProps) {
                       {formatTargetLabel(log.exercise.target, {
                         kind: log.exercise.kind ?? 'reps',
                         supportsAssist: log.exercise.supportsAssist,
+                        unilateral: log.exercise.unilateral,
                       })}
                     </p>
                   )}
@@ -288,11 +289,12 @@ export function WorkoutPlanStart({ id }: WorkoutPlanStartProps) {
                   )}
                   {log.sets.map((s, setIndex) => (
                     <SetRow
-                      key={s.setNumber}
+                      key={`${s.setNumber}-${s.side ?? 'none'}`}
                       setNumber={s.setNumber}
                       value={s}
                       kind={log.exercise.kind ?? 'reps'}
                       supportsAssist={log.exercise.supportsAssist}
+                      showSide={Boolean(log.exercise.unilateral || s.side)}
                       targetReps={log.exercise.target?.reps}
                       targetHoldSec={log.exercise.target?.holdSec}
                       targetAssistKg={log.exercise.target?.assistKg}

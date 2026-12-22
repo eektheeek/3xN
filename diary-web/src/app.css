@@ -525,6 +525,30 @@ h2 {
   background: #e8f8ec;
 }
 
+.side-picker {
+  display: flex;
+  gap: 0.35rem;
+  margin-bottom: 0.45rem;
+}
+
+.side-picker__btn {
+  min-width: 2.75rem;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.side-picker__btn--active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
 .input--goal-met {
   border-color: #34c759 !important;
 }
@@ -1293,6 +1317,19 @@ h2 {
   stroke-linecap: round;
 }
 
+.volume-chart__volume-line--left {
+  stroke: var(--accent);
+}
+
+.volume-chart__volume-line--right {
+  stroke: #34c759;
+}
+
+.volume-chart__volume-line--undivided {
+  stroke: var(--muted);
+  stroke-width: 1.75;
+}
+
 .volume-chart__target-line {
   stroke: #ff9500;
   stroke-width: 1.75;
@@ -1303,6 +1340,18 @@ h2 {
 
 .volume-chart__dot {
   fill: var(--accent);
+}
+
+.volume-chart__dot--left {
+  fill: var(--accent);
+}
+
+.volume-chart__dot--right {
+  fill: #34c759;
+}
+
+.volume-chart__dot--undivided {
+  fill: var(--muted);
 }
 
 .volume-chart__dot--plan {
@@ -1322,6 +1371,14 @@ h2 {
 
 .volume-chart__value--plan {
   fill: #c77700;
+}
+
+.volume-chart__value--left {
+  fill: var(--accent);
+}
+
+.volume-chart__value--right {
+  fill: #248a3d;
 }
 
 .volume-chart__legend {
@@ -1345,6 +1402,21 @@ h2 {
 
 .volume-chart__legend-item--volume::before {
   background: var(--accent);
+  height: 3px;
+}
+
+.volume-chart__legend-item--left::before {
+  background: var(--accent);
+  height: 3px;
+}
+
+.volume-chart__legend-item--right::before {
+  background: #34c759;
+  height: 3px;
+}
+
+.volume-chart__legend-item--undivided::before {
+  background: var(--muted);
   height: 3px;
 }
 

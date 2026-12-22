@@ -33,7 +33,7 @@ func openRepo(t *testing.T) (*repository.Repository, string) {
 func TestExerciseTargetAndWorkoutSession(t *testing.T) {
 	repo, uid := openRepo(t)
 
-	ex, err := repo.CreateExercise(uid, "Wide grip pull-up", "back", "reps", true, "")
+	ex, err := repo.CreateExercise(uid, "Wide grip pull-up", "back", "reps", true, false, "")
 	if err != nil {
 		t.Fatalf("create exercise: %v", err)
 	}
@@ -68,7 +68,7 @@ func TestExerciseTargetAndWorkoutSession(t *testing.T) {
 		t.Fatalf("expected kind reps, got %+v", got)
 	}
 
-	updated, err := repo.UpdateExercise(uid, ex.ID, "Pull-up", "back", "reps", false, proto.ID)
+	updated, err := repo.UpdateExercise(uid, ex.ID, "Pull-up", "back", "reps", false, false, proto.ID)
 	if err != nil {
 		t.Fatalf("update exercise: %v", err)
 	}
@@ -176,7 +176,7 @@ func TestExerciseTargetAndWorkoutSession(t *testing.T) {
 func TestCycleStepsAndAdvance(t *testing.T) {
 	repo, uid := openRepo(t)
 
-	ex, err := repo.CreateExercise(uid, "Squat", "legs", "reps", false, "")
+	ex, err := repo.CreateExercise(uid, "Squat", "legs", "reps", false, false, "")
 	if err != nil {
 		t.Fatalf("create exercise: %v", err)
 	}
@@ -354,7 +354,7 @@ func TestCycleStepsAndAdvance(t *testing.T) {
 func TestHoldExerciseTargetAndSets(t *testing.T) {
 	repo, uid := openRepo(t)
 
-	ex, err := repo.CreateExercise(uid, "Bridge hold", "core", "hold", true, "")
+	ex, err := repo.CreateExercise(uid, "Bridge hold", "core", "hold", true, false, "")
 	if err != nil {
 		t.Fatalf("create hold exercise: %v", err)
 	}
@@ -408,7 +408,7 @@ func TestHoldExerciseTargetAndSets(t *testing.T) {
 func TestSessionExerciseTargetSnapshotStableAfterCatalogChange(t *testing.T) {
 	repo, uid := openRepo(t)
 
-	ex, err := repo.CreateExercise(uid, "Squat", "legs", "reps", false, "")
+	ex, err := repo.CreateExercise(uid, "Squat", "legs", "reps", false, false, "")
 	if err != nil {
 		t.Fatalf("create exercise: %v", err)
 	}
@@ -493,7 +493,7 @@ func TestStartWorkoutSessionClientIDRequiredAndIdempotent(t *testing.T) {
 func TestExerciseStatsVolumeAndTarget(t *testing.T) {
 	repo, uid := openRepo(t)
 
-	ex, err := repo.CreateExercise(uid, "Pull-up", "back", "reps", false, "")
+	ex, err := repo.CreateExercise(uid, "Pull-up", "back", "reps", false, false, "")
 	if err != nil {
 		t.Fatalf("create exercise: %v", err)
 	}
@@ -572,6 +572,114 @@ func TestExerciseStatsVolumeAndTarget(t *testing.T) {
 	}
 }
 
+func TestUnilateralExerciseSetsAndStats(t *testing.T) {
+	repo, uid := openRepo(t)
+
+	ex, err := repo.CreateExercise(uid, "Glute bridge", "glutes", "reps", false, true, "")
+	if err != nil {
+		t.Fatalf("create exercise: %v", err)
+	}
+	if !ex.Unilateral {
+		t.Fatalf("expected unilateral on create, got %+v", ex)
+	}
+
+	updated, err := repo.UpdateExercise(uid, ex.ID, "Glute bridge", "glutes", "reps", false, true, "")
+	if err != nil {
+		t.Fatalf("update exercise: %v", err)
+	}
+	if !updated.Unilateral {
+		t.Fatalf("expected unilateral after update, got %+v", updated)
+	}
+
+	if _, err := repo.SetTarget(uid, ex.ID, 3, 12, 0, 0, 0); err != nil {
+		t.Fatalf("set target: %v", err)
+	}
+
+	session, _, err := repo.StartWorkoutSession(uid, uuid.NewString(), "2026-09-21T10:00:00Z", false, "")
+	if err != nil {
+		t.Fatalf("start session: %v", err)
+	}
+
+	if _, err := repo.SaveSessionExercise(uid, session.ID, 1, ex.ID, []repository.CreateSetInput{
+		{SetNumber: 1, Reps: 12},
+	}); !errors.Is(err, repository.ErrInvalidSet) {
+		t.Fatalf("expected ErrInvalidSet without side, got %v", err)
+	}
+
+	block, err := repo.SaveSessionExercise(uid, session.ID, 1, ex.ID, []repository.CreateSetInput{
+		{SetNumber: 1, Reps: 12, Side: "left"},
+		{SetNumber: 2, Reps: 12, Side: "right"},
+		{SetNumber: 3, Reps: 12, Side: "left"},
+		{SetNumber: 4, Reps: 12, Side: "right"},
+		{SetNumber: 5, Reps: 12, Side: "left"},
+		{SetNumber: 6, Reps: 12, Side: "right"},
+	})
+	if err != nil {
+		t.Fatalf("save sided sets: %v", err)
+	}
+	if len(block.Sets) != 6 || block.Sets[0].Side != "left" || block.Sets[1].Side != "right" {
+		t.Fatalf("unexpected sided block: %+v", block)
+	}
+
+	loaded, err := repo.GetWorkoutSession(uid, session.ID)
+	if err != nil {
+		t.Fatalf("get session: %v", err)
+	}
+	if !loaded.Exercises[0].Unilateral || loaded.Exercises[0].Sets[0].Side != "left" {
+		t.Fatalf("expected unilateral + side on loaded session, got %+v", loaded.Exercises[0])
+	}
+
+	stats, err := repo.GetExerciseStats(uid, ex.ID, "all")
+	if err != nil {
+		t.Fatalf("get stats: %v", err)
+	}
+	if len(stats.Points) != 1 {
+		t.Fatalf("expected 1 point, got %+v", stats.Points)
+	}
+	p := stats.Points[0]
+	if p.Volume != 72 || p.VolumeLeft != 36 || p.VolumeRight != 36 || p.VolumeUndivided != 0 {
+		t.Fatalf("unexpected split volumes: %+v", p)
+	}
+	if p.TargetVolume == nil || *p.TargetVolume != 36 {
+		t.Fatalf("expected per-side target 3×12=36, got %+v", p.TargetVolume)
+	}
+
+	plain, err := repo.CreateExercise(uid, "Squat", "legs", "reps", false, false, "")
+	if err != nil {
+		t.Fatalf("create plain: %v", err)
+	}
+	if _, err := repo.SetTarget(uid, plain.ID, 3, 10, 0, 0, 0); err != nil {
+		t.Fatalf("set plain target: %v", err)
+	}
+	plainSession, err := repo.CreateWorkoutSession(uid, repository.CreateWorkoutSessionInput{
+		PerformedAt: "2026-09-21T12:00:00Z",
+		Exercises: []repository.CreateWorkoutSessionExerciseInput{
+			{
+				ExerciseID: plain.ID,
+				Sets: []repository.CreateSetInput{
+					{SetNumber: 1, Reps: 10},
+					{SetNumber: 2, Reps: 10},
+					{SetNumber: 3, Reps: 10},
+				},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatalf("create undivided session: %v", err)
+	}
+	plainStats, err := repo.GetExerciseStats(uid, plain.ID, "all")
+	if err != nil {
+		t.Fatalf("plain stats: %v", err)
+	}
+	if len(plainStats.Points) != 1 || plainStats.Points[0].SessionID != plainSession.ID {
+		t.Fatalf("unexpected plain points: %+v", plainStats.Points)
+	}
+	up := plainStats.Points[0]
+	if up.Volume != 30 || up.VolumeUndivided != 30 || up.VolumeLeft != 0 || up.VolumeRight != 0 {
+		t.Fatalf("expected undivided-only volume, got %+v", up)
+	}
+}
+
 func TestUserIsolation(t *testing.T) {
 	sqlDB, err := db.Open(filepath.Join(t.TempDir(), "iso.db"), filepath.Join("..", "..", "migrations"))
 	if err != nil {
@@ -593,11 +701,11 @@ func TestUserIsolation(t *testing.T) {
 		t.Fatalf("user b: %v", err)
 	}
 
-	exA, err := repo.CreateExercise(a.ID, "A only", "back", "reps", false, "")
+	exA, err := repo.CreateExercise(a.ID, "A only", "back", "reps", false, false, "")
 	if err != nil {
 		t.Fatalf("create a: %v", err)
 	}
-	exB, err := repo.CreateExercise(b.ID, "B only", "legs", "reps", false, "")
+	exB, err := repo.CreateExercise(b.ID, "B only", "legs", "reps", false, false, "")
 	if err != nil {
 		t.Fatalf("create b: %v", err)
 	}
@@ -617,5 +725,3 @@ func TestUserIsolation(t *testing.T) {
 		t.Fatalf("update password: %v", err)
 	}
 }
-
-

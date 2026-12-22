@@ -31,6 +31,7 @@ type CreateSetInput struct {
 	DurationSec int
 	WeightKg    float64
 	AssistKg    float64
+	Side        string // left | right | empty
 }
 
 // CreateWorkoutSession stores a workout session with exercises and sets in one transaction.
@@ -77,13 +78,18 @@ func (r *Repository) CreateWorkoutSession(userID string, in CreateWorkoutSession
 			return models.WorkoutSession{}, fmt.Errorf("exercise %s: at least one set required", exIn.ExerciseID)
 		}
 
-		var exists int
-		err := tx.QueryRow(`SELECT 1 FROM exercises WHERE id = ? AND user_id = ?`, exIn.ExerciseID, userID).Scan(&exists)
+		var unilateral int
+		err := tx.QueryRow(`SELECT unilateral FROM exercises WHERE id = ? AND user_id = ?`, exIn.ExerciseID, userID).Scan(&unilateral)
 		if errors.Is(err, sql.ErrNoRows) {
 			return models.WorkoutSession{}, fmt.Errorf("exercise %s: %w", exIn.ExerciseID, ErrNotFound)
 		}
 		if err != nil {
 			return models.WorkoutSession{}, fmt.Errorf("check exercise %s: %w", exIn.ExerciseID, err)
+		}
+
+		prepared, err := prepareSets("", unilateral == 1, exIn.Sets)
+		if err != nil {
+			return models.WorkoutSession{}, err
 		}
 
 		target, err := loadExerciseTargetTx(tx, exIn.ExerciseID)
@@ -113,22 +119,10 @@ func (r *Repository) CreateWorkoutSession(userID string, in CreateWorkoutSession
 			return models.WorkoutSession{}, fmt.Errorf("insert workout session exercise: %w", err)
 		}
 
-		for _, setIn := range exIn.Sets {
-			set := models.Set{
-				ID:                       uuid.NewString(),
-				WorkoutSessionExerciseID: wse.ID,
-				SetNumber:                setIn.SetNumber,
-				Reps:                     setIn.Reps,
-				DurationSec:              setIn.DurationSec,
-				WeightKg:                 setIn.WeightKg,
-				AssistKg:                 setIn.AssistKg,
-			}
-			_, err = tx.Exec(
-				`INSERT INTO sets (id, workout_session_exercise_id, set_number, reps, weight_kg, assist_kg, duration_sec)
-				 VALUES (?, ?, ?, ?, ?, ?, ?)`,
-				set.ID, set.WorkoutSessionExerciseID, set.SetNumber, set.Reps, set.WeightKg, set.AssistKg, set.DurationSec,
-			)
-			if err != nil {
+		for _, set := range prepared {
+			set.ID = uuid.NewString()
+			set.WorkoutSessionExerciseID = wse.ID
+			if err := insertSetTx(tx, set); err != nil {
 				return models.WorkoutSession{}, fmt.Errorf("insert set: %w", err)
 			}
 			wse.Sets = append(wse.Sets, set)
@@ -291,13 +285,18 @@ func (r *Repository) SaveSessionExercise(
 		return models.WorkoutSessionExercise{}, fmt.Errorf("check session %s: %w", sessionID, err)
 	}
 
-	var exerciseExists int
-	err = tx.QueryRow(`SELECT 1 FROM exercises WHERE id = ? AND user_id = ?`, exerciseID, userID).Scan(&exerciseExists)
+	var unilateral int
+	err = tx.QueryRow(`SELECT unilateral FROM exercises WHERE id = ? AND user_id = ?`, exerciseID, userID).Scan(&unilateral)
 	if errors.Is(err, sql.ErrNoRows) {
 		return models.WorkoutSessionExercise{}, fmt.Errorf("exercise %s: %w", exerciseID, ErrNotFound)
 	}
 	if err != nil {
 		return models.WorkoutSessionExercise{}, fmt.Errorf("check exercise %s: %w", exerciseID, err)
+	}
+
+	prepared, err := prepareSets("", unilateral == 1, sets)
+	if err != nil {
+		return models.WorkoutSessionExercise{}, err
 	}
 
 	target, err := loadExerciseTargetTx(tx, exerciseID)
@@ -354,23 +353,11 @@ func (r *Repository) SaveSessionExercise(
 		return models.WorkoutSessionExercise{}, fmt.Errorf("delete old sets: %w", err)
 	}
 
-	wse.Sets = make([]models.Set, 0, len(sets))
-	for _, setIn := range sets {
-		set := models.Set{
-			ID:                       uuid.NewString(),
-			WorkoutSessionExerciseID: wse.ID,
-			SetNumber:                setIn.SetNumber,
-			Reps:                     setIn.Reps,
-			DurationSec:              setIn.DurationSec,
-			WeightKg:                 setIn.WeightKg,
-			AssistKg:                 setIn.AssistKg,
-		}
-		_, err = tx.Exec(
-			`INSERT INTO sets (id, workout_session_exercise_id, set_number, reps, weight_kg, assist_kg, duration_sec)
-			 VALUES (?, ?, ?, ?, ?, ?, ?)`,
-			set.ID, set.WorkoutSessionExerciseID, set.SetNumber, set.Reps, set.WeightKg, set.AssistKg, set.DurationSec,
-		)
-		if err != nil {
+	wse.Sets = make([]models.Set, 0, len(prepared))
+	for _, set := range prepared {
+		set.ID = uuid.NewString()
+		set.WorkoutSessionExerciseID = wse.ID
+		if err := insertSetTx(tx, set); err != nil {
 			return models.WorkoutSessionExercise{}, fmt.Errorf("insert set: %w", err)
 		}
 		wse.Sets = append(wse.Sets, set)
@@ -491,7 +478,7 @@ func (r *Repository) GetWorkoutSession(userID, id string) (models.WorkoutSession
 
 	exRows, err := r.db.Query(
 		`SELECT wse.id, wse.workout_session_id, wse.exercise_id, wse.position,
-		        e.name, e.kind, e.supports_assist,
+		        e.name, e.kind, e.supports_assist, e.unilateral,
 		        wse.target_sets, wse.target_reps, wse.target_hold_sec,
 		        wse.target_weight_kg, wse.target_assist_kg
 		 FROM workout_session_exercises wse
@@ -507,18 +494,19 @@ func (r *Repository) GetWorkoutSession(userID, id string) (models.WorkoutSession
 
 	for exRows.Next() {
 		var wse models.WorkoutSessionExercise
-		var assist int
+		var assist, unilateral int
 		var targetSets, targetReps, targetHoldSec sql.NullInt64
 		var targetWeightKg, targetAssistKg sql.NullFloat64
 		if err := exRows.Scan(
 			&wse.ID, &wse.WorkoutSessionID, &wse.ExerciseID, &wse.Position,
-			&wse.ExerciseName, &wse.Kind, &assist,
+			&wse.ExerciseName, &wse.Kind, &assist, &unilateral,
 			&targetSets, &targetReps, &targetHoldSec, &targetWeightKg, &targetAssistKg,
 		); err != nil {
 			return models.WorkoutSession{}, fmt.Errorf("scan workout session exercise: %w", err)
 		}
 		wse.Kind = normalizeExerciseKind(wse.Kind)
 		wse.SupportsAssist = assist == 1
+		wse.Unilateral = unilateral == 1
 		if targetSets.Valid {
 			wse.Target = &models.ExerciseTarget{
 				ExerciseID: wse.ExerciseID,
@@ -548,7 +536,7 @@ func (r *Repository) GetWorkoutSession(userID, id string) (models.WorkoutSession
 
 func (r *Repository) listSets(workoutSessionExerciseID string) ([]models.Set, error) {
 	rows, err := r.db.Query(
-		`SELECT id, workout_session_exercise_id, set_number, reps, weight_kg, assist_kg, duration_sec
+		`SELECT id, workout_session_exercise_id, set_number, reps, weight_kg, assist_kg, duration_sec, side
 		 FROM sets
 		 WHERE workout_session_exercise_id = ?
 		 ORDER BY set_number ASC`,
@@ -562,10 +550,14 @@ func (r *Repository) listSets(workoutSessionExerciseID string) ([]models.Set, er
 	var out []models.Set
 	for rows.Next() {
 		var s models.Set
+		var side sql.NullString
 		if err := rows.Scan(
-			&s.ID, &s.WorkoutSessionExerciseID, &s.SetNumber, &s.Reps, &s.WeightKg, &s.AssistKg, &s.DurationSec,
+			&s.ID, &s.WorkoutSessionExerciseID, &s.SetNumber, &s.Reps, &s.WeightKg, &s.AssistKg, &s.DurationSec, &side,
 		); err != nil {
 			return nil, fmt.Errorf("scan set: %w", err)
+		}
+		if side.Valid {
+			s.Side = side.String
 		}
 		out = append(out, s)
 	}
@@ -601,4 +593,53 @@ func targetSnapshotArgs(t *models.ExerciseTarget) (sets, reps, holdSec any, weig
 		return nil, nil, nil, nil, nil
 	}
 	return t.TargetSets, t.TargetReps, t.HoldSec, t.WeightKg, t.AssistKg
+}
+
+func normalizeSetSide(side string) (string, error) {
+	s := strings.ToLower(strings.TrimSpace(side))
+	switch s {
+	case "", models.SetSideLeft, models.SetSideRight:
+		return s, nil
+	default:
+		return "", fmt.Errorf("%w: side must be left or right", ErrInvalidSet)
+	}
+}
+
+func sideSQLArg(side string) any {
+	if side == "" {
+		return nil
+	}
+	return side
+}
+
+func prepareSets(wseID string, unilateral bool, inputs []CreateSetInput) ([]models.Set, error) {
+	out := make([]models.Set, 0, len(inputs))
+	for _, in := range inputs {
+		side, err := normalizeSetSide(in.Side)
+		if err != nil {
+			return nil, err
+		}
+		if unilateral && side != models.SetSideLeft && side != models.SetSideRight {
+			return nil, fmt.Errorf("%w: unilateral exercise requires side left or right on each set", ErrInvalidSet)
+		}
+		out = append(out, models.Set{
+			WorkoutSessionExerciseID: wseID,
+			SetNumber:                in.SetNumber,
+			Reps:                     in.Reps,
+			DurationSec:              in.DurationSec,
+			WeightKg:                 in.WeightKg,
+			AssistKg:                 in.AssistKg,
+			Side:                     side,
+		})
+	}
+	return out, nil
+}
+
+func insertSetTx(tx *sql.Tx, set models.Set) error {
+	_, err := tx.Exec(
+		`INSERT INTO sets (id, workout_session_exercise_id, set_number, reps, weight_kg, assist_kg, duration_sec, side)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		set.ID, set.WorkoutSessionExerciseID, set.SetNumber, set.Reps, set.WeightKg, set.AssistKg, set.DurationSec, sideSQLArg(set.Side),
+	)
+	return err
 }

@@ -9,6 +9,7 @@ export function ExerciseNew(_props: RoutableProps) {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [kind, setKind] = useState<ExerciseKind>('reps');
+  const [unilateral, setUnilateral] = useState(false);
 
   const handleSubmit = async (e: Event) => {
     e.preventDefault();
@@ -22,6 +23,7 @@ export function ExerciseNew(_props: RoutableProps) {
         muscleGroup: String(data.get('muscleGroup') ?? '').trim(),
         kind,
         supportsAssist: false,
+        unilateral,
       });
       route(`/exercises/${ex.id}`);
     } catch (err) {
@@ -80,6 +82,16 @@ export function ExerciseNew(_props: RoutableProps) {
               : 'Ассист (резинка) можно включить позже на карточке упражнения.'}
           </p>
         </div>
+
+        <label class="field field--checkbox">
+          <input
+            type="checkbox"
+            checked={unilateral}
+            onChange={(e) => setUnilateral((e.target as HTMLInputElement).checked)}
+          />
+          <span>Вести левую и правую отдельно</span>
+        </label>
+        <p class="muted field__hint">Цель — на одну сторону. В зале у подхода появится Л / П.</p>
 
         <button type="submit" class="btn btn-primary" disabled={submitting}>
           {submitting ? 'Создание…' : 'Создать'}

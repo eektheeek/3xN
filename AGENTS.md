@@ -1,5 +1,7 @@
 # AGENTS.md — 3xN
 
+Перед каждой задачей прочитай этот файл и, если он есть, [`.codex/personal.md`](.codex/personal.md). Применяй оба набора правил.
+
 Compact map for AI agents. Read this first; dig into code only for the task at hand.
 Do **not** load all of `VISION.md` unless the task is product/vision related.
 
@@ -88,10 +90,24 @@ Tests: `diary-web` → `npm test` (Vitest); API → Go tests under `internal/rep
 - Follow existing patterns (handlers ↔ repository; pages ↔ `api` + `sync`). Strict TypeScript; avoid `any`.
 - Auth: `POST /v1/auth/register|login` public; everything else under `/v1` needs `Authorization: Bearer`.
 - Do not invent magic-link/OAuth unless asked. Do not put passwords in git.
-- Explain plan and wait for approval before large implementation (project preference).
 - After API contract changes, provide a short Frontend Integration Card (method, path, types, sample `curl`).
 - Do **not** commit unless the user asks. Do not invent calendars or math-engine HTTP.
 - Prefer small diffs; no drive-by refactors or unsolicited markdown dumps.
+
+## Порядок работы
+
+1. Перед проектированием новой функции или изменением поведения используй `superpowers:brainstorming`. Изучи текущий сценарий, задавай по одному вопросу, предложи варианты с рекомендацией и согласуй решение.
+2. Запиши согласованное решение в `docs/plans/YYYY-MM-DD-<topic>-design.md`. Для каждого плана с правками используй `superpowers:writing-plans`. Сохрани план в `docs/plans/YYYY-MM-DD-<topic>.md`.
+3. Первым шагом плана укажи обновление `origin/main` и создание от него отдельной ветки с точным именем `feature/<topic>`. Укажи границы задачи, файлы, шаги с чекбоксами, команды проверки и ожидаемые результаты.
+4. Сверь план с запросом, дай ссылку и дождись явного разрешения на реализацию. Согласование решения разрешает подготовить план. При пошаговой работе останавливайся после каждого согласованного шага.
+
+## Git и проверки
+
+- Создавай ветку при начале реализации. Сохраняй незавершённые изменения пользователя отдельно от новой задачи.
+- Подготовь описание PR в `main` с изменениями и проверками. Заголовок PR пиши на английском. Коммит, публикация ветки и открытие PR требуют разрешения пользователя. Мерж и деплой — только по отдельной просьбе.
+- Для изменений API запускай `cd diary-api && go test ./...`, для веб-приложения — `cd diary-web && npm test && npm run build`.
+- При изменении тренировки проверь на мобильном экране старт из цикла, запись подходов и завершение. Повтори офлайн, восстанови сеть и проверь отсутствие дублей и однократное продвижение цикла. При изменениях авторизации или хранения проверь изоляцию данных пользователей.
+- При изменении структуры, окружения или интеграций обновляй эту карту. Подробности оставляй в планах.
 
 ## Docs
 

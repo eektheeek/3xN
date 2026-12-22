@@ -67,6 +67,7 @@ Expected: `{"ok":true}`
 ## Exercises
 
 Kinds: `reps` (default) or `hold`. Target fields: `sets`, `reps`, `holdSec`, `weightKg`, `assistKg` (`assist` only meaningful for `reps`).
+Set `unilateral: true` to log left/right sides on each set (`side`: `"left"` | `"right"`). Target is **per side**.
 
 ```bash
 # Create exercise (reps)
@@ -74,6 +75,12 @@ curl -s -X POST http://localhost:8080/v1/exercises \
   -H 'Content-Type: application/json' \
   -H "Authorization: Bearer $TOKEN" \
   -d '{"name":"Wide grip pull-up","muscleGroup":"back","kind":"reps","supportsAssist":true}'
+
+# Create unilateral exercise
+curl -s -X POST http://localhost:8080/v1/exercises \
+  -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $TOKEN" \
+  -d '{"name":"Glute bridge","muscleGroup":"glutes","kind":"reps","unilateral":true}'
 
 # Create hold exercise
 curl -s -X POST http://localhost:8080/v1/exercises \
@@ -89,6 +96,10 @@ curl -s -X PUT http://localhost:8080/v1/exercises/EXERCISE_ID/target \
 curl -s -X PUT http://localhost:8080/v1/exercises/EXERCISE_ID/target \
   -H 'Content-Type: application/json' \
   -d '{"sets":3,"reps":0,"holdSec":60,"weightKg":0,"assistKg":0}'
+
+# Stats (volumeLeft / volumeRight / volumeUndivided on each point)
+curl -s "http://localhost:8080/v1/exercises/EXERCISE_ID/stats?period=all" \
+  -H "Authorization: Bearer $TOKEN"
 ```
 
 ## Workout sessions
@@ -116,6 +127,11 @@ curl -s -o /dev/null -w "%{http_code}\n" -X POST http://localhost:8080/v1/workou
 curl -s -X PUT http://localhost:8080/v1/workout-sessions/SESSION_UUID/exercises/EXERCISE_ID \
   -H 'Content-Type: application/json' \
   -d '{"position":1,"sets":[{"setNumber":1,"reps":12,"durationSec":0,"weightKg":0,"assistKg":25}]}'
+
+# Unilateral: side on each set (left/right required)
+curl -s -X PUT http://localhost:8080/v1/workout-sessions/SESSION_UUID/exercises/EXERCISE_ID \
+  -H 'Content-Type: application/json' \
+  -d '{"position":1,"sets":[{"setNumber":1,"reps":12,"side":"left"},{"setNumber":2,"reps":12,"side":"right"}]}'
 
 # Finish (+ optional cycle advance)
 curl -s -X POST http://localhost:8080/v1/workout-sessions/SESSION_UUID/finish \

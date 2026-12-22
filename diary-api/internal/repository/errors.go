@@ -11,3 +11,5 @@ var ErrConflict = errors.New("conflict")
 // ErrInvalidPeriod indicates an unsupported stats period query value.
 var ErrInvalidPeriod = errors.New("invalid period")
 
+// ErrInvalidSet indicates a set payload that failed validation (e.g. missing side).
+var ErrInvalidSet = errors.New("invalid set")

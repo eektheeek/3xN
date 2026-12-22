@@ -1,4 +1,5 @@
 export type ExerciseKind = 'reps' | 'hold';
+export type SetSide = 'left' | 'right';
 
 export interface ExerciseTarget {
   exerciseId: string;
@@ -15,6 +16,7 @@ export interface Exercise {
   muscleGroup: string;
   kind: ExerciseKind;
   supportsAssist: boolean;
+  unilateral?: boolean;
   protocolId?: string;
   createdAt: string;
   target?: ExerciseTarget;
@@ -54,6 +56,7 @@ export interface Set {
   durationSec: number;
   weightKg: number;
   assistKg: number;
+  side?: SetSide;
 }
 
 export interface WorkoutSessionExercise {
@@ -64,6 +67,7 @@ export interface WorkoutSessionExercise {
   exerciseName?: string;
   kind?: ExerciseKind;
   supportsAssist?: boolean;
+  unilateral?: boolean;
   /** Goal snapshotted when the exercise was saved in the session. */
   target?: ExerciseTarget;
   sets?: Set[];
@@ -129,6 +133,7 @@ export interface CreateExerciseBody {
   muscleGroup?: string;
   kind?: ExerciseKind;
   supportsAssist?: boolean;
+  unilateral?: boolean;
   protocolId?: string;
 }
 
@@ -158,6 +163,7 @@ export interface CreateSetBody {
   durationSec: number;
   weightKg: number;
   assistKg: number;
+  side?: SetSide;
 }
 
 export interface CreateWorkoutPlanBody {
@@ -217,6 +223,9 @@ export interface ExerciseStatsPoint {
   isDeload: boolean;
   setsCount: number;
   volume: number;
+  volumeLeft?: number;
+  volumeRight?: number;
+  volumeUndivided?: number;
   targetVolume: number | null;
 }
 

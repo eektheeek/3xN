@@ -14,11 +14,13 @@ function formatTarget(ex: Exercise): string | null {
   if (ex.kind === 'hold') {
     const parts = [`${ex.target.sets}×${ex.target.holdSec}с`];
     if (ex.target.weightKg > 0) parts.push(`${ex.target.weightKg} кг`);
+    if (ex.unilateral) parts.push('на сторону');
     return parts.join(' · ');
   }
   const parts = [`${ex.target.sets}×${ex.target.reps}`];
   if (ex.target.weightKg > 0) parts.push(`${ex.target.weightKg} кг`);
   if (ex.supportsAssist && ex.target.assistKg > 0) parts.push(`рез. ${ex.target.assistKg} кг`);
+  if (ex.unilateral) parts.push('на сторону');
   return parts.join(' · ');
 }
 
@@ -211,6 +213,7 @@ export function WorkoutPlanList(_props: RoutableProps) {
                   <span class="list-item__title">{ex.name}</span>
                   <span class="list-item__meta">
                     {ex.kind === 'hold' ? 'Удержание' : ex.supportsAssist ? 'Повторы · assist' : 'Повторы'}
+                    {ex.unilateral ? ' · Л/П' : ''}
                     {ex.muscleGroup ? ` · ${ex.muscleGroup}` : ''}
                   </span>
                   {target ? (

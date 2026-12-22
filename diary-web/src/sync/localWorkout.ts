@@ -22,13 +22,20 @@ export function defaultSetsForExercise(exercise: Exercise): CreateSetBody[] {
   const durationSec = isHold ? (exercise.target?.holdSec ?? 60) : 0;
   const weightKg = exercise.target?.weightKg ?? 0;
   const assistKg = isHold ? 0 : (exercise.target?.assistKg ?? 0);
-  return Array.from({ length: n }, (_, i) => ({
-    setNumber: i + 1,
-    reps,
-    durationSec,
-    weightKg,
-    assistKg,
-  }));
+  const rowCount = exercise.unilateral ? n * 2 : n;
+  return Array.from({ length: rowCount }, (_, i) => {
+    const row: CreateSetBody = {
+      setNumber: i + 1,
+      reps,
+      durationSec,
+      weightKg,
+      assistKg,
+    };
+    if (exercise.unilateral) {
+      row.side = i % 2 === 0 ? 'left' : 'right';
+    }
+    return row;
+  });
 }
 
 /** Merge one plan + its exercises into the offline catalog cache. */

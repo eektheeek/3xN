@@ -18,7 +18,7 @@ func normalizeExerciseKind(kind string) string {
 }
 
 // CreateExercise inserts a new exercise into the owner's catalog.
-func (r *Repository) CreateExercise(userID, name, muscleGroup, kind string, supportsAssist bool, protocolID string) (models.Exercise, error) {
+func (r *Repository) CreateExercise(userID, name, muscleGroup, kind string, supportsAssist, unilateral bool, protocolID string) (models.Exercise, error) {
 	kind = normalizeExerciseKind(kind)
 	if kind == models.ExerciseKindHold {
 		supportsAssist = false
@@ -35,6 +35,7 @@ func (r *Repository) CreateExercise(userID, name, muscleGroup, kind string, supp
 		MuscleGroup:    muscleGroup,
 		Kind:           kind,
 		SupportsAssist: supportsAssist,
+		Unilateral:     unilateral,
 		ProtocolID:     protocolID,
 		CreatedAt:      time.Now().UTC().Format(time.RFC3339),
 	}
@@ -45,9 +46,9 @@ func (r *Repository) CreateExercise(userID, name, muscleGroup, kind string, supp
 	}
 
 	_, err := r.db.Exec(
-		`INSERT INTO exercises (id, name, muscle_group, kind, supports_assist, created_at, protocol_id, user_id)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		ex.ID, ex.Name, ex.MuscleGroup, ex.Kind, boolToInt(ex.SupportsAssist), ex.CreatedAt, protocolArg, userID,
+		`INSERT INTO exercises (id, name, muscle_group, kind, supports_assist, unilateral, created_at, protocol_id, user_id)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		ex.ID, ex.Name, ex.MuscleGroup, ex.Kind, boolToInt(ex.SupportsAssist), boolToInt(ex.Unilateral), ex.CreatedAt, protocolArg, userID,
 	)
 	if err != nil {
 		return models.Exercise{}, fmt.Errorf("insert exercise: %w", err)
@@ -57,7 +58,7 @@ func (r *Repository) CreateExercise(userID, name, muscleGroup, kind string, supp
 
 // UpdateExercise updates catalog fields for an existing exercise owned by userID.
 // protocolID empty string clears the attachment. When supportsAssist is turned off, assistKg is cleared.
-func (r *Repository) UpdateExercise(userID, id, name, muscleGroup, kind string, supportsAssist bool, protocolID string) (models.Exercise, error) {
+func (r *Repository) UpdateExercise(userID, id, name, muscleGroup, kind string, supportsAssist, unilateral bool, protocolID string) (models.Exercise, error) {
 	if name == "" {
 		return models.Exercise{}, fmt.Errorf("name is required")
 	}
@@ -78,9 +79,9 @@ func (r *Repository) UpdateExercise(userID, id, name, muscleGroup, kind string, 
 
 	res, err := r.db.Exec(
 		`UPDATE exercises
-		 SET name = ?, muscle_group = ?, kind = ?, supports_assist = ?, protocol_id = ?
+		 SET name = ?, muscle_group = ?, kind = ?, supports_assist = ?, unilateral = ?, protocol_id = ?
 		 WHERE id = ? AND user_id = ?`,
-		name, muscleGroup, kind, boolToInt(supportsAssist), protocolArg, id, userID,
+		name, muscleGroup, kind, boolToInt(supportsAssist), boolToInt(unilateral), protocolArg, id, userID,
 	)
 	if err != nil {
 		return models.Exercise{}, fmt.Errorf("update exercise: %w", err)
@@ -115,7 +116,7 @@ func (r *Repository) UpdateExercise(userID, id, name, muscleGroup, kind string, 
 }
 
 const exerciseSelectSQL = `
-SELECT e.id, e.name, e.muscle_group, e.kind, e.supports_assist, e.created_at, e.protocol_id,
+SELECT e.id, e.name, e.muscle_group, e.kind, e.supports_assist, e.unilateral, e.created_at, e.protocol_id,
        t.target_sets, t.target_reps, t.hold_sec, t.weight_kg, t.assist_kg,
        p.name, p.work_sec, p.rest_sec, p.warmup_extra, p.created_at, p.prepare_sec
 FROM exercises e
@@ -170,7 +171,7 @@ type scannable interface {
 
 func scanExercise(row scannable) (models.Exercise, error) {
 	var ex models.Exercise
-	var assist int
+	var assist, unilateral int
 	var protocolID sql.NullString
 	var targetSets, targetReps, holdSec sql.NullInt64
 	var weightKg, assistKg sql.NullFloat64
@@ -179,7 +180,7 @@ func scanExercise(row scannable) (models.Exercise, error) {
 	var pCreated sql.NullString
 
 	err := row.Scan(
-		&ex.ID, &ex.Name, &ex.MuscleGroup, &ex.Kind, &assist, &ex.CreatedAt, &protocolID,
+		&ex.ID, &ex.Name, &ex.MuscleGroup, &ex.Kind, &assist, &unilateral, &ex.CreatedAt, &protocolID,
 		&targetSets, &targetReps, &holdSec, &weightKg, &assistKg,
 		&pName, &pWork, &pRest, &pWarmup, &pCreated, &pPrepare,
 	)
@@ -188,6 +189,7 @@ func scanExercise(row scannable) (models.Exercise, error) {
 	}
 	ex.Kind = normalizeExerciseKind(ex.Kind)
 	ex.SupportsAssist = assist == 1
+	ex.Unilateral = unilateral == 1
 	if protocolID.Valid {
 		ex.ProtocolID = protocolID.String
 	}

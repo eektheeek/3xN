@@ -4,11 +4,12 @@ interface TargetFormProps {
   initial: SetTargetBody;
   kind: ExerciseKind;
   supportsAssist: boolean;
+  unilateral?: boolean;
   onSubmit: (body: SetTargetBody) => void;
   submitting?: boolean;
 }
 
-export function TargetForm({ initial, kind, supportsAssist, onSubmit, submitting }: TargetFormProps) {
+export function TargetForm({ initial, kind, supportsAssist, unilateral, onSubmit, submitting }: TargetFormProps) {
   const isHold = kind === 'hold';
 
   const handleSubmit = (e: Event) => {
@@ -37,7 +38,7 @@ export function TargetForm({ initial, kind, supportsAssist, onSubmit, submitting
   return (
     <form class="card form" onSubmit={handleSubmit}>
       <label class="field">
-        <span>Подходы</span>
+        <span>{unilateral ? 'Подходы на сторону' : 'Подходы'}</span>
         <input name="sets" type="number" inputMode="numeric" min="1" required defaultValue={initial.sets} />
       </label>
       {isHold ? (

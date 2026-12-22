@@ -67,6 +67,7 @@ export function ExerciseDetail({ id }: ExerciseDetailProps) {
         muscleGroup: String(data.get('muscleGroup') ?? '').trim(),
         kind,
         supportsAssist: kind === 'reps' && data.get('supportsAssist') === 'on',
+        unilateral: data.get('unilateral') === 'on',
         protocolId: exercise.protocolId ?? '',
       });
       setExercise(ex);
@@ -89,6 +90,7 @@ export function ExerciseDetail({ id }: ExerciseDetailProps) {
         muscleGroup: exercise.muscleGroup,
         kind: exercise.kind ?? 'reps',
         supportsAssist: exercise.supportsAssist,
+        unilateral: exercise.unilateral ?? false,
         protocolId,
       });
       setExercise(ex);
@@ -139,6 +141,7 @@ export function ExerciseDetail({ id }: ExerciseDetailProps) {
                   : exercise.supportsAssist
                     ? 'Повторы · с резинкой (assist)'
                     : 'Повторы · классическое'}
+                {exercise.unilateral ? ' · Л/П' : ''}
               </p>
               <button
                 type="button"
@@ -194,6 +197,10 @@ export function ExerciseDetail({ id }: ExerciseDetailProps) {
                   <span>С резинкой (assist)</span>
                 </label>
               )}
+              <label class="field field--checkbox">
+                <input name="unilateral" type="checkbox" defaultChecked={exercise.unilateral} />
+                <span>Вести левую и правую отдельно</span>
+              </label>
               <div class="actions" style="display:flex;gap:0.5rem;flex-wrap:wrap">
                 <button type="submit" class="btn btn-primary" disabled={savingMeta}>
                   {savingMeta ? 'Сохранение…' : 'Сохранить'}
@@ -257,6 +264,7 @@ export function ExerciseDetail({ id }: ExerciseDetailProps) {
                 {formatTargetLabel(exercise.target, {
                   kind,
                   supportsAssist: exercise.supportsAssist,
+                  unilateral: exercise.unilateral,
                 })}
               </p>
               <button type="button" class="btn btn-secondary" onClick={() => setShowTargetForm(true)}>
@@ -278,6 +286,7 @@ export function ExerciseDetail({ id }: ExerciseDetailProps) {
                 }}
                 kind={kind}
                 supportsAssist={exercise.supportsAssist}
+                unilateral={exercise.unilateral}
                 onSubmit={handleSetTarget}
                 submitting={submitting}
               />

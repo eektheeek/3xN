@@ -24,6 +24,7 @@ type createExerciseRequest struct {
 	MuscleGroup    string `json:"muscleGroup"`
 	Kind           string `json:"kind"`
 	SupportsAssist bool   `json:"supportsAssist"`
+	Unilateral     bool   `json:"unilateral"`
 	ProtocolID     string `json:"protocolId"`
 }
 
@@ -54,6 +55,7 @@ func (a *API) CreateExercise(w http.ResponseWriter, r *http.Request) {
 		strings.TrimSpace(req.MuscleGroup),
 		strings.TrimSpace(req.Kind),
 		req.SupportsAssist,
+		req.Unilateral,
 		strings.TrimSpace(req.ProtocolID),
 	)
 	if errors.Is(err, repository.ErrNotFound) {
@@ -72,6 +74,7 @@ type updateExerciseRequest struct {
 	MuscleGroup    string `json:"muscleGroup"`
 	Kind           string `json:"kind"`
 	SupportsAssist bool   `json:"supportsAssist"`
+	Unilateral     bool   `json:"unilateral"`
 	ProtocolID     string `json:"protocolId"`
 }
 
@@ -101,6 +104,7 @@ func (a *API) UpdateExercise(w http.ResponseWriter, r *http.Request) {
 		strings.TrimSpace(req.MuscleGroup),
 		strings.TrimSpace(req.Kind),
 		req.SupportsAssist,
+		req.Unilateral,
 		strings.TrimSpace(req.ProtocolID),
 	)
 	if errors.Is(err, repository.ErrNotFound) {

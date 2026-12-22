@@ -1,6 +1,7 @@
 .DS_Store
 .idea
 .vscode
+/.codex/personal.md
 .env
 .env.local
 .env.development.local
